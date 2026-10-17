@@ -7,23 +7,29 @@ mute=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}')
 vol_num=${volume//%/}
 vol_num=${vol_num:-0}
 
+default_sink=$(pactl get-default-sink 2>/dev/null)
+sink_info=$(pactl -f json list sinks 2>/dev/null | jq -r --arg sink "$default_sink" '.[] | select(.name == $sink) | "\(.active_port) \(.properties["device.icon_name"])"' 2>/dev/null)
+
 if [[ "$mute" == "yes" ]]; then
     icon="󰝟"
-    current_value="muted"
-    detail="Muted"
-elif (( vol_num <= 33 )); then
-    icon="󰕿"
-    current_value="vol:$volume"
-    detail="$volume"
-elif (( vol_num <= 66 )); then
-    icon="󰖀"
-    current_value="vol:$volume"
-    detail="$volume"
+elif [[ "$sink_info" == *"bluetooth"* ]]; then
+    icon="󰋋 "
+elif [[ "$sink_info" == *"headset"* || "$sink_info" == *"headphone"* || "$sink_info" == *"Headphone"* ]]; then
+    icon="󰋋"
+elif [[ "$sink_info" == *"HDMI"* || "$sink_info" == *"DisplayPort"* ]]; then
+    icon="󰡁"
 else
-    icon="󰕾"
-    current_value="vol:$volume"
-    detail="$volume"
+    if (( vol_num <= 33 )); then
+        icon="󰕿"
+    elif (( vol_num <= 66 )); then
+        icon="󰖀"
+    else
+        icon="󰕾"
+    fi
 fi
+
+current_value="${volume}_${mute}_${icon}"
+detail="$volume"
 
 previous_value=""
 last_change=0
